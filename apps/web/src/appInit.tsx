@@ -23,6 +23,8 @@ import { startHostFreezeToasts } from "./components/HostFreezeToastCoordinator";
 import { startKeybindingsUpdateToasts } from "./components/KeybindingsUpdateToast";
 import { startLegacyThreadMigrationToast } from "./components/LegacyThreadMigrationToast";
 import { startGitHubStarPromptSync } from "./components/GitHubStarPrompt";
+import { WHITEFIELD_ENABLED } from "./whitefield/config";
+import { captureWhitefieldPortalParamsFromWindow } from "./whitefield/portalContext";
 import { startPermissionUpdateNotices } from "./components/PermissionUpdateNotice";
 import { startAgentOpenedPreviews } from "./components/preview/agentOpenedPreviews";
 import { startMainAppLocationTracking } from "./components/sidebar/mainAppLocation";
@@ -264,6 +266,9 @@ function startThreadOverlayRetention(router: AppRouter): void {
 export function startAppServices(): AppRouter {
   // Ahead of the history: the provider auth code must leave the address before anything reads it.
   startProviderAuthDelivery();
+  if (WHITEFIELD_ENABLED) {
+    captureWhitefieldPortalParamsFromWindow();
+  }
 
   // Electron loads the app from a file-backed shell, so hash history avoids path resolution issues.
   const router = getRouter(isElectron ? createHashHistory() : createBrowserHistory());
@@ -288,7 +293,9 @@ export function startAppServices(): AppRouter {
   startBrowserChromeThemeSync(router);
   startDefaultThemeAdoption();
   startModelPreferencesMigration();
-  startGitHubStarPromptSync();
+  if (!WHITEFIELD_ENABLED) {
+    startGitHubStarPromptSync();
+  }
   startAgentOpenedPreviews();
   if (isElectron) startElectronBrowserHost();
   startPreviewTitleRecording();

@@ -143,6 +143,7 @@ import { downloadLocalUpdate } from "../sidebar/SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../sidebar/updateEverythingRun";
 import { awaitsTrackSwitch, channelSwitchLabel } from "../sidebar/updateEverything.logic";
 import { isHostedByThisApp } from "../sidebar/useUpdateEverything";
+import { WHITEFIELD_BRAND_COPY, WHITEFIELD_ENABLED } from "../../whitefield/config";
 
 const RESPONSE_STREAMING_MODE_LABELS: Record<ResponseStreamingMode, string> = {
   turn: msg("Wait for the full response"),
@@ -2566,7 +2567,14 @@ export function AboutSettingsPanel() {
             />
           </>
         )}
-        <MobileAppSettingsRow />
+        {WHITEFIELD_ENABLED ? (
+          <SettingsRow
+            title={WHITEFIELD_BRAND_COPY.aboutTitle}
+            description={WHITEFIELD_BRAND_COPY.aboutAttribution}
+          />
+        ) : (
+          <MobileAppSettingsRow />
+        )}
         {primaryEnvironmentId === null ? null : (
           <SettingsRow
             {...setting("welcome-page")}

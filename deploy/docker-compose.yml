@@ -1,0 +1,47 @@
+# 白域 Web 平台单人容器编排（开发机 / 单机部署）
+# 启动命令：
+#   cp deploy/whitefield.env.example deploy/whitefield.env
+#   docker compose -f deploy/docker-compose.yml up -d
+# 若需叠加企业 OIDC SSO 反向代理：
+#   docker compose -f deploy/docker-compose.yml --profile sso up -d
+
+services:
+  whitefield:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: whitefield-web:latest
+    restart: unless-stopped
+    env_file:
+      - ./whitefield.env
+    environment:
+      T3CODE_HOME: /data/whitefield
+    ports:
+      - "127.0.0.1:3773:3773"
+    volumes:
+      - whitefield-data:/data/whitefield
+      - ${WF_WORKSPACE_HOST_DIR:-../..}:/workspace
+      - ./policy.json:/etc/t3code/policy.json:ro
+
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.8.1
+    profiles: ["sso"]
+    restart: unless-stopped
+    depends_on:
+      - whitefield
+    ports:
+      - "4180:4180"
+    environment:
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${WF_OIDC_ISSUER_URL:?set WF_OIDC_ISSUER_URL}
+      OAUTH2_PROXY_CLIENT_ID: ${WF_OIDC_CLIENT_ID:?set WF_OIDC_CLIENT_ID}
+      OAUTH2_PROXY_CLIENT_SECRET: ${WF_OIDC_CLIENT_SECRET:?set WF_OIDC_CLIENT_SECRET}
+      OAUTH2_PROXY_COOKIE_SECRET: ${WF_OIDC_COOKIE_SECRET:?set 32-byte base64 cookie secret}
+      OAUTH2_PROXY_EMAIL_DOMAINS: ${WF_OIDC_EMAIL_DOMAINS:-*}
+      OAUTH2_PROXY_UPSTREAMS: http://whitefield:3773
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
+      OAUTH2_PROXY_PASS_ACCESS_TOKEN: "false"
+
+volumes:
+  whitefield-data:

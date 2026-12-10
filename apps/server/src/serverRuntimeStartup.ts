@@ -54,6 +54,8 @@ import { getServerOwners } from "./telemetry/Identify.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import { headlessServeOutput, resolveLocalOrigin } from "./startupAccess.ts";
+import { syncEnterpriseSkills } from "./whitefield/SkillSyncService.ts";
+import { syncEnterpriseWorkflows } from "./whitefield/WorkflowSyncService.ts";
 
 export class ServerRuntimeStartupError extends Schema.TaggedError<ServerRuntimeStartupError>()(
   "ServerRuntimeStartupError",
@@ -676,6 +678,11 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
     );
 
     yield* options?.activate ?? Effect.void;
+    yield* runStartupPhase("whitefield.skillsSync", syncEnterpriseSkills());
+    yield* runStartupPhase(
+      "whitefield.workflowsSync",
+      syncEnterpriseWorkflows({ targetDir: serverConfig.workflowsDir }),
+    );
     yield* Effect.logDebug("Accepting commands");
     yield* commandGate.signalCommandReady;
     yield* Effect.logDebug("startup phase: publishing ready event");

@@ -1,0 +1,58 @@
+# 白域 Web 平台集群公共 SSO 网关（oauth2-proxy）
+# 配合 nginx-ingress 的 auth-url / auth-signin 注解保护每个研发的隔离环境。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: whitefield
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: whitefield-oauth2-proxy
+  namespace: whitefield
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: whitefield-oauth2-proxy
+  template:
+    metadata:
+      labels:
+        app: whitefield-oauth2-proxy
+    spec:
+      containers:
+        - name: oauth2-proxy
+          image: quay.io/oauth2-proxy/oauth2-proxy:v7.8.1
+          args:
+            - --provider=oidc
+            - --http-address=0.0.0.0:4180
+            - --upstream=static://202
+            - --email-domain=*
+            - --set-xauthrequest=true
+            - --cookie-secure=true
+            - --cookie-samesite=lax
+          envFrom:
+            - secretRef:
+                name: whitefield-oidc-secret
+          ports:
+            - containerPort: 4180
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: whitefield-oauth2-proxy
+  namespace: whitefield
+spec:
+  selector:
+    app: whitefield-oauth2-proxy
+  ports:
+    - name: http
+      port: 4180
+      targetPort: http

@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>外部平台接入示例 · 白域本机工作台入口</title>
+    <style>
+      :root {
+        --wf-primary: #5284c4;
+        --wf-bg: #f6f8fb;
+        --wf-card: #ffffff;
+        --wf-border: #e2e8f0;
+        --wf-text: #0f172a;
+        --wf-muted: #64748b;
+        --wf-ok: #15803d;
+        --wf-ok-bg: #dcfce7;
+        --wf-warn: #b45309;
+        --wf-warn-bg: #fef3c7;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei",
+          sans-serif;
+        background: var(--wf-bg);
+        color: var(--wf-text);
+        line-height: 1.5;
+      }
+      .wrap {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 32px 20px 56px;
+      }
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 24px;
+      }
+      .title h1 {
+        margin: 0;
+        font-size: 22px;
+      }
+      .title p {
+        margin: 4px 0 0;
+        font-size: 13px;
+        color: var(--wf-muted);
+      }
+      .status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 500;
+        border: 1px solid var(--wf-border);
+        background: var(--wf-card);
+      }
+      .status-pill.ok {
+        color: var(--wf-ok);
+        background: var(--wf-ok-bg);
+        border-color: #bbf7d0;
+      }
+      .status-pill.offline {
+        color: var(--wf-warn);
+        background: var(--wf-warn-bg);
+        border-color: #fde68a;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 16px;
+        border-radius: 12px;
+        background: var(--wf-card);
+        border: 1px solid var(--wf-border);
+        margin-bottom: 20px;
+      }
+      .bar label {
+        font-size: 13px;
+        color: var(--wf-muted);
+      }
+      .bar input {
+        height: 34px;
+        padding: 0 10px;
+        border-radius: 8px;
+        border: 1px solid var(--wf-border);
+        font-size: 13px;
+        width: 240px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: 1px solid var(--wf-border);
+        background: var(--wf-card);
+        color: var(--wf-text);
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .btn.primary {
+        background: var(--wf-primary);
+        border-color: var(--wf-primary);
+        color: #fff;
+      }
+      .btn:hover {
+        opacity: 0.92;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 14px;
+      }
+      .card {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 18px;
+        border-radius: 12px;
+        background: var(--wf-card);
+        border: 1px solid var(--wf-border);
+      }
+      .card h2 {
+        margin: 0;
+        font-size: 16px;
+      }
+      .card p {
+        margin: 0;
+        font-size: 12.5px;
+        color: var(--wf-muted);
+        flex: 1;
+      }
+      .card input {
+        height: 32px;
+        padding: 0 10px;
+        border-radius: 8px;
+        border: 1px solid var(--wf-border);
+        font-size: 12.5px;
+      }
+      .guide {
+        margin-top: 24px;
+        padding: 18px;
+        border-radius: 12px;
+        background: var(--wf-card);
+        border: 1px solid var(--wf-border);
+      }
+      .guide h3 {
+        margin: 0 0 8px;
+        font-size: 15px;
+      }
+      .guide p {
+        margin: 0 0 10px;
+        font-size: 13px;
+        color: var(--wf-muted);
+      }
+      pre {
+        margin: 8px 0 12px;
+        padding: 12px;
+        border-radius: 8px;
+        background: #0f172a;
+        color: #e2e8f0;
+        overflow-x: auto;
+        font-size: 12.5px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="topbar">
+        <div class="title">
+          <h1>企业测试与研发门户（外部平台入口示例）</h1>
+          <p>
+            本页面模拟公司现有平台，点击下方入口直接拉起用户<strong>本机安装</strong>的白域 Web
+            页面（项目、会话与单测执行完全本机隔离，互不影响）。
+          </p>
+        </div>
+        <span id="status-pill" class="status-pill">正在探测本机白域服务…</span>
+      </header>
+
+      <section class="bar">
+        <label for="wf-url">本机白域地址：</label>
+        <input id="wf-url" type="text" value="http://127.0.0.1:18773" />
+        <button id="btn-probe" class="btn" type="button">重新检测</button>
+        <button id="btn-open-home" class="btn primary" type="button">直接进入白域首页</button>
+      </section>
+
+      <section class="grid">
+        <article class="card">
+          <h2>AI 对话</h2>
+          <p>自由问答、架构咨询、代码解读与多引擎协作（Claude Code / Codex）。</p>
+          <button class="btn primary" type="button" data-scene="chat">打开 AI 对话</button>
+        </article>
+
+        <article class="card">
+          <h2>详细设计评审</h2>
+          <p>传入当前需求或设计文档链接，自动打开本机白域并预填评审表单。</p>
+          <input
+            id="param-design-doc"
+            type="text"
+            value="docs/design/order-reconcile.md"
+            placeholder="设计文档路径或链接"
+          />
+          <button class="btn primary" type="button" data-scene="design-review">发起设计评审</button>
+        </article>
+
+        <article class="card">
+          <h2>AI 代码分析</h2>
+          <p>针对指定分支、接口或缺陷单号发起变更分析 / 调用链追踪 / 根因定位。</p>
+          <input
+            id="param-analysis-target"
+            type="text"
+            value="main..HEAD"
+            placeholder="分析目标（分支 / 接口 / 缺陷号）"
+          />
+          <button class="btn primary" type="button" data-scene="code-analysis">发起代码分析</button>
+        </article>
+
+        <article class="card">
+          <h2>AI 单元测试</h2>
+          <p>在本机独立 Git Worktree 中生成单测并运行验证，与其他同事零端口/文件冲突。</p>
+          <input
+            id="param-ut-target"
+            type="text"
+            value="src/order/reconcile.ts"
+            placeholder="目标文件或类路径"
+          />
+          <button class="btn primary" type="button" data-scene="unit-test">发起单元测试</button>
+        </article>
+      </section>
+
+      <section id="install-guide" class="guide" hidden>
+        <h3>未检测到本机白域服务，请先完成本机安装（仅需一次）</h3>
+        <p>
+          安装后白域将作为本机后台服务仅监听
+          <code>127.0.0.1:18773</code
+          >（开机自启），不会对外暴露端口。安装完成后点击上方「重新检测」即可进入。
+        </p>
+        <strong>macOS / Linux 一键安装：</strong>
+        <pre>./deploy/local/install.sh</pre>
+        <strong>Windows (PowerShell) 一键安装：</strong>
+        <pre>powershell -ExecutionPolicy Bypass -File .\deploy\local\install.ps1</pre>
+      </section>
+    </div>
+
+    <script src="./whitefield-launcher.js"></script>
+    <script>
+      const urlInput = document.getElementById("wf-url");
+      const statusPill = document.getElementById("status-pill");
+      const installGuide = document.getElementById("install-guide");
+      let lastRunning = false;
+
+      async function refreshStatus() {
+        statusPill.className = "status-pill";
+        statusPill.textContent = "正在探测本机白域服务…";
+        const result = await WhitefieldLauncher.probeWhitefieldLocal({
+          baseUrl: urlInput.value,
+        });
+        lastRunning = result.running;
+        if (result.running) {
+          statusPill.className = "status-pill ok";
+          statusPill.textContent = `本机白域已就绪 (v${result.version})`;
+          installGuide.hidden = true;
+        } else {
+          statusPill.className = "status-pill offline";
+          statusPill.textContent = "未检测到本机白域服务";
+          installGuide.hidden = false;
+        }
+      }
+
+      function launchScene(scene) {
+        const params = {};
+        if (scene === "design-review") {
+          params.doc = document.getElementById("param-design-doc").value;
+        } else if (scene === "code-analysis") {
+          params.target = document.getElementById("param-analysis-target").value;
+        } else if (scene === "unit-test") {
+          params.target = document.getElementById("param-ut-target").value;
+        }
+
+        if (!lastRunning) {
+          installGuide.hidden = false;
+          installGuide.scrollIntoView({ behavior: "smooth" });
+          return;
+        }
+
+        WhitefieldLauncher.openWhitefield({
+          baseUrl: urlInput.value,
+          scene,
+          params,
+          portalName: "企业测试平台",
+          skipProbe: true,
+        });
+      }
+
+      document.getElementById("btn-probe").addEventListener("click", () => void refreshStatus());
+      document.getElementById("btn-open-home").addEventListener("click", () => {
+        if (!lastRunning) {
+          installGuide.hidden = false;
+          installGuide.scrollIntoView({ behavior: "smooth" });
+          return;
+        }
+        WhitefieldLauncher.openWhitefield({
+          baseUrl: urlInput.value,
+          portalName: "企业测试平台",
+          skipProbe: true,
+        });
+      });
+
+      document.querySelectorAll("[data-scene]").forEach((button) => {
+        button.addEventListener("click", () => launchScene(button.getAttribute("data-scene")));
+      });
+
+      void refreshStatus();
+    </script>
+  </body>
+</html>

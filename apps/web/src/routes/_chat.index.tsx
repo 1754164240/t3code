@@ -21,6 +21,8 @@ import {
   useVisibleThreadShells,
 } from "../state/entities";
 import { useEnvironments } from "../state/environments";
+import { WHITEFIELD_ENABLED } from "../whitefield/config";
+import { WhitefieldHome } from "../whitefield/WhitefieldHome";
 
 function ChatIndexRouteView() {
   const { authGateState } = Route.useRouteContext();
@@ -29,6 +31,10 @@ function ChatIndexRouteView() {
   if (authGateState.status === "hosted-static") {
     if (!isReady) return null;
     if (environments.length === 0) return <HostedEmptyState />;
+  }
+
+  if (WHITEFIELD_ENABLED) {
+    return <WhitefieldHome />;
   }
 
   return <IndexDraftLanding />;

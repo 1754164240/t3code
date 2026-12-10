@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "wf-kb": {
+      "command": "node",
+      "args": ["scripts/whitefield-mcp-mock.mjs", "--domain", "kb"]
+    },
+    "wf-req": {
+      "command": "node",
+      "args": ["scripts/whitefield-mcp-mock.mjs", "--domain", "req"]
+    },
+    "wf-defect": {
+      "command": "node",
+      "args": ["scripts/whitefield-mcp-mock.mjs", "--domain", "defect"]
+    },
+    "wf-testass": {
+      "command": "node",
+      "args": ["scripts/whitefield-mcp-mock.mjs", "--domain", "testass"]
+    },
+    "wf-log": {
+      "command": "node",
+      "args": ["scripts/whitefield-mcp-mock.mjs", "--domain", "log"]
+    }
+  }
+}

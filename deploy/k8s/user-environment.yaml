@@ -1,0 +1,129 @@
+# 白域 Web 平台每人一环境 Kubernetes 模板（方案 A）
+# 占位符由 provision-user.sh 替换：
+#   __USER_ID__        研发用户名（小写字母、数字、短横线，如 alice）
+#   __USER_EMAIL__     研发企业邮箱（用于 Ingress 绑定个人归属校验）
+#   __BASE_DOMAIN__    公司白域域名（如 whitefield.internal.example.com）
+#   __IMAGE__          容器镜像地址（如 registry.internal/whitefield-web:latest）
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: whitefield-data-__USER_ID__
+  namespace: whitefield
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 30Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: whitefield-user-__USER_ID__
+  namespace: whitefield
+  labels:
+    app: whitefield-user
+    whitefield.io/user: __USER_ID__
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: whitefield-user
+      whitefield.io/user: __USER_ID__
+  template:
+    metadata:
+      labels:
+        app: whitefield-user
+        whitefield.io/user: __USER_ID__
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: whitefield
+          image: __IMAGE__
+          env:
+            - name: WF_AUTH_TRUST_SSO_HEADER
+              value: "true"
+          ports:
+            - containerPort: 3773
+              name: http
+          envFrom:
+            - secretRef:
+                name: whitefield-shared-gateway
+            - secretRef:
+                name: whitefield-user-__USER_ID__-env
+                optional: true
+          volumeMounts:
+            - name: data
+              mountPath: /data/whitefield
+              subPath: state
+            - name: data
+              mountPath: /workspace
+              subPath: workspace
+            - name: policy
+              mountPath: /etc/t3code/policy.json
+              subPath: policy.json
+              readOnly: true
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2"
+              memory: "4Gi"
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: whitefield-data-__USER_ID__
+        - name: policy
+          configMap:
+            name: whitefield-managed-policy
+            defaultMode: 0444
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: whitefield-user-__USER_ID__
+  namespace: whitefield
+spec:
+  selector:
+    app: whitefield-user
+    whitefield.io/user: __USER_ID__
+  ports:
+    - name: http
+      port: 3773
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: whitefield-user-__USER_ID__
+  namespace: whitefield
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: "http://whitefield-oauth2-proxy.whitefield.svc.cluster.local:4180/oauth2/auth"
+    nginx.ingress.kubernetes.io/auth-signin: "https://__BASE_DOMAIN__/oauth2/start?rd=$scheme://$host$escaped_request_uri"
+    nginx.ingress.kubernetes.io/auth-response-headers: "X-Auth-Request-User,X-Auth-Request-Email"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      if ($http_x_auth_request_email != "__USER_EMAIL__") {
+        return 403;
+      }
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: __USER_ID__.__BASE_DOMAIN__
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: whitefield-user-__USER_ID__
+                port:
+                  name: http

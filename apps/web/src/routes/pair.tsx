@@ -5,6 +5,8 @@ import {
   PairingPendingSurface,
   PairingRouteSurface,
 } from "../components/auth/PairingRouteSurface";
+import { WHITEFIELD_ENABLED } from "../whitefield/config";
+import { WhitefieldLoginPage } from "../whitefield/WhitefieldLoginPage";
 
 export const Route = createFileRoute("/pair")({
   beforeLoad: async ({ context }) => {
@@ -42,15 +44,27 @@ function PairRouteView() {
     return <HostedPairingRouteSurface />;
   }
 
+  const handleAuthenticated = () => {
+    // Recreate the connection so WebSocket and cached scopes use the new session cookie.
+    router.history.replace("/");
+    router.history.flush();
+    window.location.reload();
+  };
+
+  if (WHITEFIELD_ENABLED) {
+    return (
+      <WhitefieldLoginPage
+        auth={authGateState.auth}
+        onAuthenticated={handleAuthenticated}
+        {...(authGateState.errorMessage ? { initialErrorMessage: authGateState.errorMessage } : {})}
+      />
+    );
+  }
+
   return (
     <PairingRouteSurface
       auth={authGateState.auth}
-      onAuthenticated={() => {
-        // Recreate the connection so WebSocket and cached scopes use the new pairing cookie.
-        router.history.replace("/");
-        router.history.flush();
-        window.location.reload();
-      }}
+      onAuthenticated={handleAuthenticated}
       {...(authGateState.errorMessage ? { initialErrorMessage: authGateState.errorMessage } : {})}
     />
   );
