@@ -15,12 +15,14 @@ TARGET_DIR="${WF_ENTERPRISE_CONFIG_DIR:-${HOME}/.whitefield/enterprise-config}"
 usage() {
   cat <<EOF
 用法: $0 --pitp-url <PITP基础地址> [--target-dir <隔离配置目录>]
+      $0 --rollback [--target-dir <隔离配置目录>]
 环境变量（二选一用于 PITP 认证）:
   PITP_ACCESS_KEY + PITP_SIGNATURE   PITP user_key API 签名认证
   PITP_COOKIE                        已登录会话 Cookie（如 MS_SESSION_ID=...）
 EOF
 }
 
+ROLLBACK_MODE=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --pitp-url)
@@ -30,6 +32,10 @@ while [[ $# -gt 0 ]]; do
     --target-dir)
       TARGET_DIR="$2"
       shift 2
+      ;;
+    --rollback)
+      ROLLBACK_MODE=true
+      shift 1
       ;;
     -h|--help)
       usage
@@ -42,6 +48,30 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+if [[ "${ROLLBACK_MODE}" == "true" ]]; then
+  BACKUP_DIR="${TARGET_DIR}/.backup-prev"
+  if [[ ! -f "${BACKUP_DIR}/manifest.json" ]]; then
+    echo "错误: 未找到可回滚的上一版本备份 (${BACKUP_DIR})" >&2
+    exit 1
+  fi
+  for REL_PATH in "claude/settings.json" "codex/config.toml" "t3/policy.json"; do
+    if [[ -f "${BACKUP_DIR}/${REL_PATH}" ]]; then
+      mkdir -p "$(dirname "${TARGET_DIR}/${REL_PATH}")"
+      cp -f "${BACKUP_DIR}/${REL_PATH}" "${TARGET_DIR}/${REL_PATH}"
+    else
+      rm -f "${TARGET_DIR}/${REL_PATH}"
+    fi
+  done
+  cp -f "${BACKUP_DIR}/manifest.json" "${TARGET_DIR}/manifest.json"
+  if [[ -f "${BACKUP_DIR}/.manifest.etag" ]]; then
+    cp -f "${BACKUP_DIR}/.manifest.etag" "${TARGET_DIR}/.manifest.etag"
+  else
+    rm -f "${TARGET_DIR}/.manifest.etag"
+  fi
+  echo "[OK] 已回滚企业配置至上一已验证版本 -> ${TARGET_DIR}"
+  exit 0
+fi
 
 if [[ -z "${PITP_BASE_URL}" ]]; then
   echo "错误: 必须指定 --pitp-url 或设置 PITP_BASE_URL" >&2
@@ -125,6 +155,23 @@ for (const f of m.files) {
   process.stdout.write(`${f.id}\t${f.path}\t${f.sha256}\n`);
 }
 ' "${TMP_STAGE}/normalized-manifest.json")
+
+# 保存上一已验证版本以便手动回滚
+if [[ -f "${TARGET_DIR}/manifest.json" ]]; then
+  BACKUP_DIR="${TARGET_DIR}/.backup-prev"
+  rm -rf "${BACKUP_DIR}"
+  mkdir -p "${BACKUP_DIR}"
+  cp -f "${TARGET_DIR}/manifest.json" "${BACKUP_DIR}/manifest.json"
+  if [[ -f "${ETAG_FILE}" ]]; then
+    cp -f "${ETAG_FILE}" "${BACKUP_DIR}/.manifest.etag"
+  fi
+  for REL_PATH in "claude/settings.json" "codex/config.toml" "t3/policy.json"; do
+    if [[ -f "${TARGET_DIR}/${REL_PATH}" ]]; then
+      mkdir -p "$(dirname "${BACKUP_DIR}/${REL_PATH}")"
+      cp -f "${TARGET_DIR}/${REL_PATH}" "${BACKUP_DIR}/${REL_PATH}"
+    fi
+  done
+fi
 
 # 全部校验通过后原子切换
 for REL_PATH in "claude/settings.json" "codex/config.toml" "t3/policy.json"; do

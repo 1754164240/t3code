@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "organization": "白域（DeepWiki MCP 联调配置）",
+  "limits": {
+    "maxRuntimeMode": "approval-required",
+    "clients": ["local-browser", "remote"],
+    "connect": false,
+    "telemetry": false,
+    "browserCookieImport": false,
+    "providers": {
+      "allowedDrivers": ["claudeAgent", "codex"],
+      "instances": {
+        "claudeAgent": {
+          "locked": false,
+          "environment": [
+            { "name": "ANTHROPIC_BASE_URL", "value": "${WF_CLAUDE_BASE_URL}" },
+            { "name": "ANTHROPIC_AUTH_TOKEN", "value": "${WF_CLAUDE_API_KEY}" },
+            { "name": "ANTHROPIC_API_KEY", "value": "" }
+          ]
+        },
+        "codex": {
+          "locked": false,
+          "environment": [
+            { "name": "OPENAI_BASE_URL", "value": "${WF_CODEX_BASE_URL}" },
+            { "name": "OPENAI_API_KEY", "value": "${WF_CODEX_API_KEY}" }
+          ]
+        }
+      }
+    },
+    "updates": {
+      "mode": "off",
+      "allowNightly": false
+    }
+  },
+  "settings": {
+    "defaultRuntimeMode": {
+      "locked": true,
+      "value": "approval-required"
+    },
+    "mcpGatewayEnabled": {
+      "locked": false,
+      "value": true
+    },
+    "workflowsEnabled": {
+      "locked": false,
+      "value": true
+    },
+    "mcpServers": {
+      "locked": true,
+      "value": {
+        "deepwiki": {
+          "enabled": true,
+          "transport": {
+            "type": "http",
+            "url": "https://mcp.deepwiki.com/mcp",
+            "headers": []
+          }
+        }
+      }
+    }
+  }
+}

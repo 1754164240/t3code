@@ -52,4 +52,30 @@ describe("whitefield scenes", () => {
     expect(unitTestPrompt).toContain("$wf-test-result-verify");
     expect(unitTestPrompt).toContain("src/order.ts");
   });
+
+  it("exposes all 5 enterprise code-analysis subtypes and uses worktree isolation for unit-test", () => {
+    const codeScene = WHITEFIELD_SCENES.find((scene) => scene.id === "code-analysis");
+    const skillField = codeScene?.form.find((field) => field.id === "skill");
+    const skillIds = skillField?.options?.map((opt) => opt.value) ?? [];
+
+    expect(skillIds).toEqual([
+      "wf-code-change-analysis",
+      "wf-system-logic-analysis",
+      "wf-api-call-chain",
+      "wf-defect-root-cause",
+      "wf-requirement-impl",
+    ]);
+
+    for (const skillId of skillIds) {
+      const rendered = renderScenePrompt("code-analysis", {
+        skill: skillId,
+        target: "execute/src/main/java/io/perceptor/ai/AiClientConfigService.java",
+      });
+      expect(rendered.startsWith(`$${skillId}\n`)).toBe(true);
+    }
+
+    const unitTestScene = WHITEFIELD_SCENES.find((scene) => scene.id === "unit-test");
+    expect(unitTestScene?.defaultEnvMode).toBe("worktree");
+    expect(renderScenePrompt("chat", {})).toBe("");
+  });
 });

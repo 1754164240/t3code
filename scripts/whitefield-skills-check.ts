@@ -67,8 +67,15 @@ function validateReportTemplate(dirName: string, templateContent: string, errors
   if (!/^## 2\. 报告元信息\s*$/m.test(templateContent)) {
     errors.push(`${dirName}: ${REPORT_TEMPLATE_REL_PATH} missing "## 2. 报告元信息"`);
   } else {
+    const metaKeys = new Set(
+      templateContent
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line.startsWith("|") && line.endsWith("|"))
+        .map((line) => line.slice(1, -1).split("|")[0]?.trim() ?? ""),
+    );
     for (const field of REQUIRED_META_FIELDS) {
-      if (!templateContent.includes(`| ${field} |`)) {
+      if (!metaKeys.has(field)) {
         errors.push(
           `${dirName}: ${REPORT_TEMPLATE_REL_PATH} missing required meta field "${field}"`,
         );
