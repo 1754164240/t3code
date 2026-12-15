@@ -14,6 +14,7 @@ export interface SceneFormField {
   readonly placeholder: string;
   readonly kind: "text" | "textarea" | "select" | "commit" | "doc";
   readonly required?: boolean;
+  readonly allowProjectDocs?: boolean;
   readonly options?: ReadonlyArray<SceneFieldOption>;
   readonly defaultValue?: string;
 }
@@ -58,6 +59,7 @@ export const WHITEFIELD_SCENES: ReadonlyArray<WhitefieldScenePreset> = [
         label: "设计文档（仓内路径 / 链接 / 本地文档）",
         placeholder: "例如 docs/design/order-reconcile.md 或选择上方仓内文档 / 上传本地文档",
         kind: "doc",
+        allowProjectDocs: true,
         required: true,
       },
       {
@@ -100,7 +102,7 @@ export const WHITEFIELD_SCENES: ReadonlyArray<WhitefieldScenePreset> = [
       {
         id: "requirementDoc",
         label: "需求文档（可选，支持按需求文档分析实现与偏差）",
-        placeholder: "选择仓内文档、上传本地文档，或输入文档路径 / 需求链接",
+        placeholder: "选择本地文档，或输入本地文件路径 / 需求链接",
         kind: "doc",
       },
       {
@@ -140,7 +142,7 @@ export const WHITEFIELD_SCENES: ReadonlyArray<WhitefieldScenePreset> = [
       {
         id: "requirementDoc",
         label: "需求文档（可选，按需求验收标准推导边界与断言）",
-        placeholder: "选择仓内文档、上传本地文档，或输入需求文档路径 / 链接",
+        placeholder: "选择本地文档，或输入本地文件路径 / 需求链接",
         kind: "doc",
       },
       {

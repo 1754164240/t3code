@@ -210,7 +210,13 @@ export function WhitefieldHome() {
   };
 
   const handleFieldChange = (fieldId: string, value: string) => {
-    setFormValues((prev) => ({ ...prev, [fieldId]: value }));
+    setFormValues((prev) => {
+      const next = { ...prev, [fieldId]: value };
+      if (!value.trim()) {
+        delete next[getSceneDocContentKey(fieldId)];
+      }
+      return next;
+    });
     if (formError) setFormError(null);
   };
 
@@ -460,38 +466,38 @@ export function WhitefieldHome() {
                     </div>
                   ) : field.kind === "doc" ? (
                     <div className="flex flex-col gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {activeProjectContext.docs.length > 0 ? (
-                          <select
-                            aria-label={`${field.label}仓内文档选择`}
-                            value={
-                              activeProjectContext.docs.includes(formValues[field.id] ?? "")
-                                ? (formValues[field.id] ?? "")
-                                : ""
+                      {field.allowProjectDocs && activeProjectContext.docs.length > 0 ? (
+                        <select
+                          aria-label={`${field.label}仓内文档选择`}
+                          value={
+                            activeProjectContext.docs.includes(formValues[field.id] ?? "")
+                              ? (formValues[field.id] ?? "")
+                              : ""
+                          }
+                          onChange={(event) => {
+                            if (event.target.value) {
+                              setFormValues((prev) => {
+                                const next = { ...prev, [field.id]: event.target.value };
+                                delete next[getSceneDocContentKey(field.id)];
+                                return next;
+                              });
+                              if (formError) setFormError(null);
                             }
-                            onChange={(event) => {
-                              if (event.target.value) {
-                                setFormValues((prev) => {
-                                  const next = { ...prev, [field.id]: event.target.value };
-                                  delete next[getSceneDocContentKey(field.id)];
-                                  return next;
-                                });
-                                if (formError) setFormError(null);
-                              }
-                            }}
-                            className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                          >
-                            <option value="">
-                              从当前项目文档中选择（共 {activeProjectContext.docs.length} 个）…
+                          }}
+                          className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                        >
+                          <option value="">
+                            从当前项目文档中选择（共 {activeProjectContext.docs.length} 个）…
+                          </option>
+                          {activeProjectContext.docs.map((docPath) => (
+                            <option key={docPath} value={docPath}>
+                              {docPath}
                             </option>
-                            {activeProjectContext.docs.map((docPath) => (
-                              <option key={docPath} value={docPath}>
-                                {docPath}
-                              </option>
-                            ))}
-                          </select>
-                        ) : null}
-                        <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent">
+                          ))}
+                        </select>
+                      ) : null}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent">
                           <FileUpIcon className="size-3.5" aria-hidden />
                           <span>选择本地文档</span>
                           <input
@@ -505,14 +511,14 @@ export function WhitefieldHome() {
                             }}
                           />
                         </label>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Input
-                          id={`wf-field-${field.id}`}
-                          placeholder={field.placeholder}
-                          value={formValues[field.id] ?? ""}
-                          onChange={(event) => handleFieldChange(field.id, event.target.value)}
-                        />
+                        <div className="min-w-0 flex-1">
+                          <Input
+                            id={`wf-field-${field.id}`}
+                            placeholder={field.placeholder}
+                            value={formValues[field.id] ?? ""}
+                            onChange={(event) => handleFieldChange(field.id, event.target.value)}
+                          />
+                        </div>
                         {formValues[getSceneDocContentKey(field.id)] ? (
                           <Button
                             type="button"

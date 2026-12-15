@@ -104,6 +104,12 @@ describe("whitefield scenes", () => {
 
     const unitTestScene = WHITEFIELD_SCENES.find((scene) => scene.id === "unit-test");
     expect(unitTestScene?.defaultEnvMode).toBe("worktree");
+    expect(
+      codeScene?.form.find((field) => field.id === "requirementDoc")?.allowProjectDocs,
+    ).toBeFalsy();
+    expect(
+      unitTestScene?.form.find((field) => field.id === "requirementDoc")?.allowProjectDocs,
+    ).toBeFalsy();
     expect(renderScenePrompt("chat", {})).toBe("");
   });
 });
