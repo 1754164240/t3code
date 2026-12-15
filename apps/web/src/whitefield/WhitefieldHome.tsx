@@ -5,14 +5,16 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   FileSearchIcon,
+  FileUpIcon,
   FlaskConicalIcon,
   GitCompareArrowsIcon,
   LaptopIcon,
   LogOutIcon,
   MessageSquareIcon,
   WorkflowIcon,
+  XIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { NoProjectsHero } from "../components/NoProjectsHero";
 import { sortScopedProjectsForSidebar } from "../components/Sidebar.logic";
@@ -40,8 +42,10 @@ import {
 } from "./portalContext";
 import { WhitefieldMark } from "./WhitefieldMark";
 import { WhitefieldReportsSection } from "./WhitefieldReportsSection";
+import { fetchWhitefieldProjectContext, type WhitefieldProjectContext } from "./projectContextApi";
 import {
   getDefaultSceneValues,
+  getSceneDocContentKey,
   getWhitefieldScene,
   renderScenePrompt,
   validateSceneValues,
@@ -129,15 +133,39 @@ export function WhitefieldHome() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [sceneFilter, setSceneFilter] = useState<WhitefieldSceneId | "all">("all");
-
-  if (activeProjects.length === 0) {
-    return bootstrapped ? <NoProjectsHero /> : null;
-  }
+  const [projectContext, setProjectContext] = useState<{
+    readonly projectId: string;
+    readonly data: WhitefieldProjectContext;
+  } | null>(null);
 
   const effectiveProject =
     activeProjects.find(
       (project) => `${project.environmentId}:${project.id}` === selectedProjectKey,
-    ) ?? activeProjects[0]!;
+    ) ?? activeProjects[0];
+
+  const activeProjectId = effectiveProject?.id ?? null;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads Git commits & project doc paths when scene form opens or selected project changes
+  useEffect(() => {
+    if (!selectedSceneId || !activeProjectId) return;
+    let active = true;
+    void fetchWhitefieldProjectContext(activeProjectId).then((data) => {
+      if (!active) return;
+      setProjectContext({ projectId: activeProjectId, data });
+    });
+    return () => {
+      active = false;
+    };
+  }, [activeProjectId, selectedSceneId]);
+
+  if (activeProjects.length === 0 || !effectiveProject) {
+    return bootstrapped ? <NoProjectsHero /> : null;
+  }
+
+  const activeProjectContext: WhitefieldProjectContext =
+    projectContext?.projectId === effectiveProject.id
+      ? projectContext.data
+      : { commits: [], docs: [] };
 
   const activeScene = selectedSceneId ? getWhitefieldScene(selectedSceneId) : null;
   const threadSceneMap = readThreadSceneMap();
@@ -184,6 +212,31 @@ export function WhitefieldHome() {
   const handleFieldChange = (fieldId: string, value: string) => {
     setFormValues((prev) => ({ ...prev, [fieldId]: value }));
     if (formError) setFormError(null);
+  };
+
+  const handleLocalDocUpload = async (fieldId: string, file: File | null) => {
+    if (!file) return;
+    const maxBytes = 32 * 1024;
+    const raw = await file.text();
+    const content =
+      raw.length > maxBytes
+        ? `${raw.slice(0, maxBytes)}\n\n...（文件内容超过 32KB，已截断；如需完整分析可在会话中直接上传附件）`
+        : raw;
+    setFormValues((prev) => ({
+      ...prev,
+      [fieldId]: file.name,
+      [getSceneDocContentKey(fieldId)]: content,
+    }));
+    if (formError) setFormError(null);
+  };
+
+  const handleClearLocalDoc = (fieldId: string) => {
+    setFormValues((prev) => {
+      const next = { ...prev };
+      delete next[getSceneDocContentKey(fieldId)];
+      next[fieldId] = "";
+      return next;
+    });
   };
 
   const handleSubmitScene = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -367,6 +420,112 @@ export function WhitefieldHome() {
                         </option>
                       ))}
                     </select>
+                  ) : field.kind === "commit" ? (
+                    <div className="flex flex-col gap-2">
+                      {activeProjectContext.commits.length > 0 ? (
+                        <select
+                          aria-label={`${field.label}快速选择`}
+                          value={
+                            activeProjectContext.commits.some(
+                              (c) =>
+                                c.shortHash === formValues[field.id] ||
+                                c.hash === formValues[field.id],
+                            )
+                              ? (formValues[field.id] ?? "")
+                              : ""
+                          }
+                          onChange={(event) => {
+                            if (event.target.value) {
+                              handleFieldChange(field.id, event.target.value);
+                            }
+                          }}
+                          className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                        >
+                          <option value="">
+                            从当前项目最近 {activeProjectContext.commits.length} 次提交中选择…
+                          </option>
+                          {activeProjectContext.commits.map((commit) => (
+                            <option key={commit.hash} value={commit.shortHash}>
+                              {commit.shortHash} · {commit.date} · {commit.subject}
+                            </option>
+                          ))}
+                        </select>
+                      ) : null}
+                      <Input
+                        id={`wf-field-${field.id}`}
+                        placeholder={field.placeholder}
+                        value={formValues[field.id] ?? ""}
+                        onChange={(event) => handleFieldChange(field.id, event.target.value)}
+                      />
+                    </div>
+                  ) : field.kind === "doc" ? (
+                    <div className="flex flex-col gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {activeProjectContext.docs.length > 0 ? (
+                          <select
+                            aria-label={`${field.label}仓内文档选择`}
+                            value={
+                              activeProjectContext.docs.includes(formValues[field.id] ?? "")
+                                ? (formValues[field.id] ?? "")
+                                : ""
+                            }
+                            onChange={(event) => {
+                              if (event.target.value) {
+                                setFormValues((prev) => {
+                                  const next = { ...prev, [field.id]: event.target.value };
+                                  delete next[getSceneDocContentKey(field.id)];
+                                  return next;
+                                });
+                                if (formError) setFormError(null);
+                              }
+                            }}
+                            className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                          >
+                            <option value="">
+                              从当前项目文档中选择（共 {activeProjectContext.docs.length} 个）…
+                            </option>
+                            {activeProjectContext.docs.map((docPath) => (
+                              <option key={docPath} value={docPath}>
+                                {docPath}
+                              </option>
+                            ))}
+                          </select>
+                        ) : null}
+                        <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent">
+                          <FileUpIcon className="size-3.5" aria-hidden />
+                          <span>选择本地文档</span>
+                          <input
+                            type="file"
+                            className="sr-only"
+                            accept=".md,.markdown,.txt,.json,.yaml,.yml,.csv"
+                            onChange={(event) => {
+                              const file = event.target.files?.[0] ?? null;
+                              void handleLocalDocUpload(field.id, file);
+                              event.target.value = "";
+                            }}
+                          />
+                        </label>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          id={`wf-field-${field.id}`}
+                          placeholder={field.placeholder}
+                          value={formValues[field.id] ?? ""}
+                          onChange={(event) => handleFieldChange(field.id, event.target.value)}
+                        />
+                        {formValues[getSceneDocContentKey(field.id)] ? (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="ghost"
+                            onClick={() => handleClearLocalDoc(field.id)}
+                          >
+                            <XIcon className="size-3.5" aria-hidden />
+                            已附带正文
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
                   ) : field.kind === "textarea" ? (
                     <Textarea
                       id={`wf-field-${field.id}`}

@@ -66,7 +66,7 @@ const make = Effect.gen(function* () {
     const outcome = yield* Effect.try({
       try: () =>
         tryAutoArchiveRunReport({
-          baseDir: serverConfig.baseDir,
+          baseDir: serverConfig.stateDir,
           environmentId,
           threadId: event.threadId,
           status: event.payload.status,

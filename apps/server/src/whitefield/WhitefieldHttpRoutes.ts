@@ -2,6 +2,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthStandardClientScopes,
+  ProjectId,
 } from "@t3tools/contracts";
 import * as ByteSize from "effect/ByteSize";
 import * as DateTime from "effect/DateTime";
@@ -21,6 +22,7 @@ import {
   failEnvironmentScopeRequired,
 } from "../auth/http.ts";
 import * as ServerConfig from "../config.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import { requestUrl } from "../requestUrl.ts";
 import packageJson from "../../package.json" with { type: "json" };
 import {
@@ -30,6 +32,7 @@ import {
   saveWhitefieldReportSync,
   type WhitefieldReportSceneId,
 } from "./ReportArchiveService.ts";
+import { getWhitefieldProjectContextSync } from "./WhitefieldProjectContextService.ts";
 import {
   authenticateWhitefieldPassword,
   getWhitefieldAuthPublicConfig,
@@ -44,6 +47,7 @@ import {
 const HEALTH_PATH = "/api/whitefield/health";
 const REPORTS_BASE_PATH = "/api/whitefield/reports";
 const REPORTS_ITEM_PATH = "/api/whitefield/reports/:reportId";
+const PROJECT_CONTEXT_PATH = "/api/whitefield/project-context";
 const AUTH_CONFIG_PATH = "/api/whitefield/auth/config";
 const AUTH_LOGIN_PATH = "/api/whitefield/auth/login";
 const AUTH_LOCAL_PATH = "/api/whitefield/auth/local";
@@ -587,6 +591,45 @@ const deleteReportRoute = HttpRouter.add(
   }),
 );
 
+const projectContextRoute = HttpRouter.add(
+  "GET",
+  PROJECT_CONTEXT_PATH,
+  Effect.gen(function* () {
+    yield* authenticateScope(AuthOrchestrationReadScope);
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const projects = yield* ProjectStore.ProjectStoreV2;
+    const url = Option.getOrUndefined(requestUrl(request));
+    const projectIdParam = url?.searchParams.get("projectId")?.trim() ?? "";
+    const limitParam = Number.parseInt(url?.searchParams.get("limit") ?? "20", 10);
+    if (!projectIdParam) {
+      return HttpServerResponse.jsonUnsafe(
+        { commits: [], docs: [] },
+        { status: 200, headers: NO_STORE_HEADERS },
+      );
+    }
+    const project = yield* projects
+      .get(ProjectId.make(projectIdParam))
+      .pipe(Effect.orElseSucceed(() => Option.none()));
+    if (Option.isNone(project)) {
+      return HttpServerResponse.jsonUnsafe(
+        { commits: [], docs: [] },
+        { status: 200, headers: NO_STORE_HEADERS },
+      );
+    }
+    const context = getWhitefieldProjectContextSync(
+      project.value.workspaceRoot,
+      Number.isFinite(limitParam) ? limitParam : 20,
+    );
+    if (!context) {
+      return HttpServerResponse.jsonUnsafe(
+        { commits: [], docs: [] },
+        { status: 200, headers: NO_STORE_HEADERS },
+      );
+    }
+    return HttpServerResponse.jsonUnsafe(context, { headers: NO_STORE_HEADERS });
+  }),
+);
+
 export const layer = Layer.mergeAll(
   healthOptionsRoute,
   healthGetRoute,
@@ -599,4 +642,5 @@ export const layer = Layer.mergeAll(
   createReportRoute,
   getReportRoute,
   deleteReportRoute,
+  projectContextRoute,
 );

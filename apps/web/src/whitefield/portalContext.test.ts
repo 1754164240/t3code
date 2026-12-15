@@ -26,6 +26,8 @@ describe("portalContext", () => {
     expect(parsed.launch).toEqual({
       sceneId: "unit-test",
       values: {
+        commit: "",
+        requirementDoc: "",
         target: "src/order.ts",
         framework: "Vitest",
         notes: "",

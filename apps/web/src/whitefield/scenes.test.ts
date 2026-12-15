@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   getDefaultSceneValues,
+  getSceneDocContentKey,
   renderScenePrompt,
   validateSceneValues,
   WHITEFIELD_SCENES,
@@ -32,25 +33,52 @@ describe("whitefield scenes", () => {
     expect(prompt).toContain("重点关注幂等性");
   });
 
-  it("renders selected skill for code-analysis and includes verify skill for unit-test", () => {
+  it("supports requirement doc and commit selection in code-analysis without forcing target", () => {
     const defaults = getDefaultSceneValues("code-analysis");
     expect(defaults.skill).toBe("wf-code-change-analysis");
 
-    const analysisPrompt = renderScenePrompt("code-analysis", {
-      skill: "wf-defect-root-cause",
-      target: "BUG-2026-042",
-      notes: "trace=abc123",
+    expect(validateSceneValues("code-analysis", { skill: "wf-requirement-impl" })).toContain(
+      "需求文档",
+    );
+    expect(
+      validateSceneValues("code-analysis", {
+        skill: "wf-requirement-impl",
+        requirementDoc: "docs/order-req.md",
+      }),
+    ).toBeNull();
+
+    const prompt = renderScenePrompt("code-analysis", {
+      skill: "wf-requirement-impl",
+      requirementDoc: "docs/order-req.md",
+      [getSceneDocContentKey("requirementDoc")]: "# 需求正文\n1. 支持幂等重试",
+      commit: "5da0e766",
     });
-    expect(analysisPrompt.startsWith("$wf-defect-root-cause\n")).toBe(true);
-    expect(analysisPrompt).toContain("BUG-2026-042");
+    expect(prompt.startsWith("$wf-requirement-impl\n")).toBe(true);
+    expect(prompt).toContain("需求文档");
+    expect(prompt).toContain("docs/order-req.md");
+    expect(prompt).toContain("5da0e766");
+    expect(prompt).toContain("# 需求正文");
+  });
+
+  it("supports selecting commit and requirement doc in unit-test without forcing manual target", () => {
+    expect(validateSceneValues("unit-test", {})).toContain("目标提交");
+    expect(
+      validateSceneValues("unit-test", {
+        commit: "41a32b8c",
+        requirementDoc: "docs/ai-client-req.md",
+      }),
+    ).toBeNull();
 
     const unitTestPrompt = renderScenePrompt("unit-test", {
-      target: "src/order.ts",
-      framework: "vitest",
+      commit: "41a32b8c",
+      requirementDoc: "docs/ai-client-req.md",
+      framework: "JUnit 5",
     });
     expect(unitTestPrompt).toContain("$wf-unit-test-gen");
     expect(unitTestPrompt).toContain("$wf-test-result-verify");
-    expect(unitTestPrompt).toContain("src/order.ts");
+    expect(unitTestPrompt).toContain("41a32b8c");
+    expect(unitTestPrompt).toContain("docs/ai-client-req.md");
+    expect(unitTestPrompt).toContain("聚焦所选提交的代码改动");
   });
 
   it("exposes all 5 enterprise code-analysis subtypes and uses worktree isolation for unit-test", () => {
@@ -60,10 +88,10 @@ describe("whitefield scenes", () => {
 
     expect(skillIds).toEqual([
       "wf-code-change-analysis",
+      "wf-requirement-impl",
       "wf-system-logic-analysis",
       "wf-api-call-chain",
       "wf-defect-root-cause",
-      "wf-requirement-impl",
     ]);
 
     for (const skillId of skillIds) {

@@ -12,7 +12,7 @@ export interface SceneFormField {
   readonly id: string;
   readonly label: string;
   readonly placeholder: string;
-  readonly kind: "text" | "textarea" | "select";
+  readonly kind: "text" | "textarea" | "select" | "commit" | "doc";
   readonly required?: boolean;
   readonly options?: ReadonlyArray<SceneFieldOption>;
   readonly defaultValue?: string;
@@ -26,6 +26,13 @@ export interface WhitefieldScenePreset {
   readonly defaultSkill: string | null;
   readonly defaultEnvMode: DraftThreadEnvMode;
   readonly form: ReadonlyArray<SceneFormField>;
+}
+
+/** 本地上传的需求/设计文档内容键前缀，用于把文本内容安全内联到提示词中。 */
+export const SCENE_DOC_CONTENT_KEY_PREFIX = "__docContent:";
+
+export function getSceneDocContentKey(fieldId: string): string {
+  return `${SCENE_DOC_CONTENT_KEY_PREFIX}${fieldId}`;
 }
 
 export const WHITEFIELD_SCENES: ReadonlyArray<WhitefieldScenePreset> = [
@@ -48,9 +55,9 @@ export const WHITEFIELD_SCENES: ReadonlyArray<WhitefieldScenePreset> = [
     form: [
       {
         id: "doc",
-        label: "设计文档路径或链接",
-        placeholder: "例如 docs/design/order-reconcile.md 或知识库链接（也可在下一屏直接上传附件）",
-        kind: "text",
+        label: "设计文档（仓内路径 / 链接 / 本地文档）",
+        placeholder: "例如 docs/design/order-reconcile.md 或选择上方仓内文档 / 上传本地文档",
+        kind: "doc",
         required: true,
       },
       {
@@ -70,7 +77,7 @@ export const WHITEFIELD_SCENES: ReadonlyArray<WhitefieldScenePreset> = [
   {
     id: "code-analysis",
     title: "AI 代码分析",
-    subtitle: "支持代码变更分析、系统逻辑梳理、接口调用链追踪与缺陷根因定位",
+    subtitle: "支持代码变更分析、系统逻辑梳理、接口调用链追踪、缺陷根因定位与需求文档对照分析",
     badge: "多 Skill 分析",
     defaultSkill: "wf-code-change-analysis",
     defaultEnvMode: "local",
@@ -84,18 +91,29 @@ export const WHITEFIELD_SCENES: ReadonlyArray<WhitefieldScenePreset> = [
         defaultValue: "wf-code-change-analysis",
         options: [
           { value: "wf-code-change-analysis", label: "代码变更分析 ($wf-code-change-analysis)" },
+          { value: "wf-requirement-impl", label: "需求实现对照分析 ($wf-requirement-impl)" },
           { value: "wf-system-logic-analysis", label: "系统逻辑分析 ($wf-system-logic-analysis)" },
           { value: "wf-api-call-chain", label: "接口调用链分析 ($wf-api-call-chain)" },
           { value: "wf-defect-root-cause", label: "缺陷根因分析 ($wf-defect-root-cause)" },
-          { value: "wf-requirement-impl", label: "需求实现分析 ($wf-requirement-impl)" },
         ],
       },
       {
+        id: "requirementDoc",
+        label: "需求文档（可选，支持按需求文档分析实现与偏差）",
+        placeholder: "选择仓内文档、上传本地文档，或输入文档路径 / 需求链接",
+        kind: "doc",
+      },
+      {
+        id: "commit",
+        label: "关联提交（可选，支持选择最近 Git 提交或输入范围）",
+        placeholder: "例如 main..HEAD、HEAD~1 或从上方下拉选择提交",
+        kind: "commit",
+      },
+      {
         id: "target",
-        label: "分析目标（分支 / 模块 / 接口 / 缺陷号）",
-        placeholder: "例如 main..HEAD、src/order/reconcile.ts、POST /api/orders 或 BUG-2026-042",
+        label: "分析目标（模块 / 接口 / 缺陷号；已选提交或需求文档时可留空）",
+        placeholder: "例如 src/order/reconcile.ts、POST /api/orders 或 BUG-2026-042",
         kind: "text",
-        required: true,
       },
       {
         id: "notes",
@@ -108,17 +126,28 @@ export const WHITEFIELD_SCENES: ReadonlyArray<WhitefieldScenePreset> = [
   {
     id: "unit-test",
     title: "AI 单元测试",
-    subtitle: "在独立 Worktree 中按企业规范生成单元测试并执行结果验证",
+    subtitle: "在独立 Worktree 中支持按提交与需求文档生成单元测试并执行结果验证",
     badge: "$wf-unit-test-gen",
     defaultSkill: "wf-unit-test-gen",
     defaultEnvMode: "worktree",
     form: [
       {
+        id: "commit",
+        label: "目标提交（可选，按所选提交改动生成/补齐单测）",
+        placeholder: "从上方下拉选择最近提交，或输入提交哈希 / 范围（如 HEAD~1..HEAD）",
+        kind: "commit",
+      },
+      {
+        id: "requirementDoc",
+        label: "需求文档（可选，按需求验收标准推导边界与断言）",
+        placeholder: "选择仓内文档、上传本地文档，或输入需求文档路径 / 链接",
+        kind: "doc",
+      },
+      {
         id: "target",
-        label: "目标文件、类或函数",
+        label: "目标文件、类或函数（已选提交或需求文档时可留空）",
         placeholder: "例如 apps/server/src/order/reconcile.ts",
         kind: "text",
-        required: true,
       },
       {
         id: "framework",
@@ -163,6 +192,29 @@ export function validateSceneValues(
       return `请填写「${field.label}」`;
     }
   }
+
+  if (scene.id === "code-analysis") {
+    const hasTarget = Boolean(values.target?.trim());
+    const hasCommit = Boolean(values.commit?.trim());
+    const hasDoc = Boolean(
+      values.requirementDoc?.trim() || values[getSceneDocContentKey("requirementDoc")]?.trim(),
+    );
+    if (!hasTarget && !hasCommit && !hasDoc) {
+      return "请至少填写「分析目标」、选择「关联提交」或提供「需求文档」中的一项";
+    }
+  }
+
+  if (scene.id === "unit-test") {
+    const hasTarget = Boolean(values.target?.trim());
+    const hasCommit = Boolean(values.commit?.trim());
+    const hasDoc = Boolean(
+      values.requirementDoc?.trim() || values[getSceneDocContentKey("requirementDoc")]?.trim(),
+    );
+    if (!hasTarget && !hasCommit && !hasDoc) {
+      return "请至少填写「目标文件、类或函数」、选择「目标提交」或提供「需求文档」中的一项";
+    }
+  }
+
   return null;
 }
 
@@ -175,6 +227,10 @@ export function renderScenePrompt(
     return "";
   }
 
+  const hasReqDoc = Boolean(
+    values.requirementDoc?.trim() || values[getSceneDocContentKey("requirementDoc")]?.trim(),
+  );
+  const hasCommit = Boolean(values.commit?.trim());
   const activeSkill =
     scene.id === "code-analysis" ? values.skill?.trim() || scene.defaultSkill : scene.defaultSkill;
 
@@ -182,7 +238,19 @@ export function renderScenePrompt(
   if (activeSkill) {
     lines.push(`$${activeSkill}`);
   }
+  if (scene.id === "code-analysis" && hasReqDoc) {
+    lines.push("请结合下方需求文档对照当前代码实现，核查功能点覆盖、偏差与回归测试范围。");
+  }
   if (scene.id === "unit-test") {
+    if (hasCommit && hasReqDoc) {
+      lines.push(
+        "请聚焦所选提交的代码改动，并结合需求文档推导独立预期值与边界用例（禁止修改业务源码）。",
+      );
+    } else if (hasCommit) {
+      lines.push("请聚焦所选提交的代码改动生成与补齐单元测试（禁止修改业务源码）。");
+    } else if (hasReqDoc) {
+      lines.push("请结合需求文档验收标准推导边界与异常分支单元测试（禁止修改业务源码）。");
+    }
     lines.push("生成完成后请结合 $wf-test-result-verify 核验测试执行结果与断言质量。");
   }
 
@@ -191,6 +259,14 @@ export function renderScenePrompt(
     const val = values[field.id]?.trim();
     if (!val) continue;
     lines.push(`${field.label}：${val}`);
+  }
+
+  for (const field of scene.form) {
+    if (field.kind !== "doc") continue;
+    const docContent = values[getSceneDocContentKey(field.id)]?.trim();
+    if (!docContent) continue;
+    const docName = values[field.id]?.trim() || field.label;
+    lines.push("", `以下是附带的「${docName}」正文内容：`, "```markdown", docContent, "```");
   }
 
   return lines.join("\n");

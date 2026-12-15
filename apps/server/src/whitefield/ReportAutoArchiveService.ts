@@ -142,6 +142,20 @@ export function validateAutoArchiveCandidate(
   };
 }
 
+function extractReportBody(markdown: string): string {
+  const trimmed = markdown.trim();
+  const headingMatch = /^#\s+\S+/m.exec(trimmed);
+  if (!headingMatch || headingMatch.index === 0) {
+    return trimmed;
+  }
+  const leading = trimmed.slice(0, headingMatch.index).trim();
+  // 若一级标题前仅为简短开场白或分割线，剥离前导寒暄，保留干净的五段式报告正文。
+  if (leading.length <= 400 && !/^##\s+/m.test(leading)) {
+    return trimmed.slice(headingMatch.index).trim();
+  }
+  return trimmed;
+}
+
 export function tryAutoArchiveRunReport(
   input: TryAutoArchiveRunReportInput,
 ): TryAutoArchiveRunReportResult {
@@ -155,7 +169,7 @@ export function tryAutoArchiveRunReport(
     threadId: input.threadId,
     sceneId: validation.sceneId,
     source: "auto",
-    markdown: input.markdown,
+    markdown: extractReportBody(input.markdown),
   });
 
   return { archived: true, report };

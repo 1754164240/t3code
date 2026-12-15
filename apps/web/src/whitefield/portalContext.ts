@@ -10,7 +10,16 @@ const VALID_SCENES: ReadonlySet<string> = new Set([
   "unit-test",
 ]);
 
-const VALID_PREFILL_FIELDS = ["doc", "reqId", "skill", "target", "framework", "notes"] as const;
+const VALID_PREFILL_FIELDS = [
+  "doc",
+  "requirementDoc",
+  "reqId",
+  "skill",
+  "commit",
+  "target",
+  "framework",
+  "notes",
+] as const;
 
 export interface WhitefieldPortalMeta {
   readonly returnUrl: string | null;

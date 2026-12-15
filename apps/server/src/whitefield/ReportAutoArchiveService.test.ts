@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Temp-directory tests for ReportAutoArchiveService.
+// oxlint-disable effecttsgo/node-builtin-import -- Temp-directory tests for ReportAutoArchiveService.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -178,5 +178,23 @@ describe("ReportAutoArchiveService", () => {
         markdown: SAMPLE_DESIGN_REPORT.replace("- 结论：有条件通过", "- 结论：待定"),
       }),
     ).toEqual({ eligible: false, reason: "missing_verdict" });
+  });
+
+  it("strips brief conversational preamble before the level-1 report heading", () => {
+    const stateDir = createTempBaseDir();
+    const withPreamble = `所有变更已精读完毕，以下为最终报告。\n\n---\n\n${SAMPLE_DESIGN_REPORT}`;
+    const res = tryAutoArchiveRunReport({
+      baseDir: stateDir,
+      environmentId: "env-local",
+      threadId: "thread-303",
+      status: "completed",
+      streaming: false,
+      markdown: withPreamble,
+    });
+    expect(res.archived).toBe(true);
+    if (res.archived) {
+      expect(res.report.markdown.startsWith("# 详细设计评审报告：订单对账服务")).toBe(true);
+      expect(listWhitefieldReportsSync(stateDir, { environmentId: "env-local" })).toHaveLength(1);
+    }
   });
 });
