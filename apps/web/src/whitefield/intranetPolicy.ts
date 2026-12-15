@@ -26,3 +26,12 @@ export function shouldShowWhitefieldSidebarExtraUtilityButtons(
 ): boolean {
   return !whitefieldEnabled;
 }
+
+/**
+ * 内网模式下在对话模型选择器中隐藏「添加供应商」按钮，由企业配置统一管理模型供应商。
+ */
+export function shouldShowWhitefieldModelPickerAddProvider(
+  whitefieldEnabled: boolean = WHITEFIELD_ENABLED,
+): boolean {
+  return !whitefieldEnabled;
+}

@@ -6,6 +6,7 @@ import { PlusIcon, StarIcon } from "lucide-react";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
+import { shouldShowWhitefieldModelPickerAddProvider } from "../../whitefield/intranetPolicy";
 import type { MessageResolver } from "../../i18n/messages";
 import {
   isProviderInstancePickerReady,
@@ -247,7 +248,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
           ))}
         </div>
       </div>
-      {props.onAddProvider ? (
+      {shouldShowWhitefieldModelPickerAddProvider() && props.onAddProvider ? (
         <div className="shrink-0 p-1 pt-0">
           <Tooltip>
             <TooltipTrigger
