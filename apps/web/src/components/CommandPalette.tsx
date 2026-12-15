@@ -276,6 +276,10 @@ import {
 import { useCommandPaletteSettingsItems } from "./CommandPaletteSettingsItems";
 import { useCommandPaletteThemeItems } from "./CommandPaletteThemeItems";
 import {
+  filterWhitefieldOfferedSourceControlProviders,
+  shouldShowWhitefieldSidebarExtraUtilityButtons,
+} from "../whitefield/intranetPolicy";
+import {
   PORT_FORWARD_GROUP_PREFIX,
   useCommandPalettePortForwardItem,
 } from "./CommandPalettePortForwardItems";
@@ -1287,8 +1291,10 @@ function OpenCommandPaletteDialog(props: {
       ?.newProjectsRoot ?? null;
 
   const offeredProvidersFor = (environmentId: EnvironmentId | null) =>
-    environments.find((environment) => environment.environmentId === environmentId)?.serverConfig
-      ?.settings.offeredSourceControlProviders;
+    filterWhitefieldOfferedSourceControlProviders(
+      environments.find((environment) => environment.environmentId === environmentId)?.serverConfig
+        ?.settings.offeredSourceControlProviders,
+    );
 
   const startNewProject = (
     environmentId: EnvironmentId,
@@ -1997,7 +2003,10 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (environments.some((environment) => environment.serverConfig !== null)) {
+  if (
+    shouldShowWhitefieldSidebarExtraUtilityButtons() &&
+    environments.some((environment) => environment.serverConfig !== null)
+  ) {
     actionItems.push({
       kind: "action",
       value: "action:pull-requests",
@@ -2026,6 +2035,7 @@ function OpenCommandPaletteDialog(props: {
   }
 
   if (
+    shouldShowWhitefieldSidebarExtraUtilityButtons() &&
     environments.some(
       (environment) => environment.serverConfig?.environment.capabilities.issues === true,
     )
@@ -2083,17 +2093,19 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  actionItems.push({
-    kind: "action",
-    value: "action:usage",
-    searchTerms: ["usage", "use", "tokens", "cost", "spend", "limits", "stats", "analytics"],
-    title: gt`Open usage`,
-    icon: <ChartNoAxesColumnIcon className={ITEM_ICON_CLASS} />,
-    shortcutCommand: "usage.open",
-    run: async () => {
-      await navigate({ to: "/usage" });
-    },
-  });
+  if (shouldShowWhitefieldSidebarExtraUtilityButtons()) {
+    actionItems.push({
+      kind: "action",
+      value: "action:usage",
+      searchTerms: ["usage", "use", "tokens", "cost", "spend", "limits", "stats", "analytics"],
+      title: gt`Open usage`,
+      icon: <ChartNoAxesColumnIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "usage.open",
+      run: async () => {
+        await navigate({ to: "/usage" });
+      },
+    });
+  }
 
   for (const direction of [1, -1] as const) {
     const title =
