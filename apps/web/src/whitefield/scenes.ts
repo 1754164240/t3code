@@ -14,7 +14,6 @@ export interface SceneFormField {
   readonly placeholder: string;
   readonly kind: "text" | "textarea" | "select" | "commit" | "doc";
   readonly required?: boolean;
-  readonly allowProjectDocs?: boolean;
   readonly options?: ReadonlyArray<SceneFieldOption>;
   readonly defaultValue?: string;
 }
@@ -56,10 +55,9 @@ export const WHITEFIELD_SCENES: ReadonlyArray<WhitefieldScenePreset> = [
     form: [
       {
         id: "doc",
-        label: "设计文档（仓内路径 / 链接 / 本地文档）",
-        placeholder: "例如 docs/design/order-reconcile.md 或选择上方仓内文档 / 上传本地文档",
+        label: "设计文档（本地文档 / 链接）",
+        placeholder: "选择本地文档，或输入本地文件路径 / 设计文档链接",
         kind: "doc",
-        allowProjectDocs: true,
         required: true,
       },
       {
@@ -146,18 +144,6 @@ export const WHITEFIELD_SCENES: ReadonlyArray<WhitefieldScenePreset> = [
         kind: "doc",
       },
       {
-        id: "target",
-        label: "目标文件、类或函数（已选提交或需求文档时可留空）",
-        placeholder: "例如 apps/server/src/order/reconcile.ts",
-        kind: "text",
-      },
-      {
-        id: "framework",
-        label: "测试框架（可选）",
-        placeholder: "留空自动探测项目现有框架（Vitest / Jest / JUnit / Pytest 等）",
-        kind: "text",
-      },
-      {
         id: "notes",
         label: "重点覆盖场景（可选）",
         placeholder: "例如：重点补齐空值边界、并发重试和外部超时分支",
@@ -207,13 +193,12 @@ export function validateSceneValues(
   }
 
   if (scene.id === "unit-test") {
-    const hasTarget = Boolean(values.target?.trim());
     const hasCommit = Boolean(values.commit?.trim());
     const hasDoc = Boolean(
       values.requirementDoc?.trim() || values[getSceneDocContentKey("requirementDoc")]?.trim(),
     );
-    if (!hasTarget && !hasCommit && !hasDoc) {
-      return "请至少填写「目标文件、类或函数」、选择「目标提交」或提供「需求文档」中的一项";
+    if (!hasCommit && !hasDoc) {
+      return "请至少选择「目标提交」或提供「需求文档」中的一项";
     }
   }
 

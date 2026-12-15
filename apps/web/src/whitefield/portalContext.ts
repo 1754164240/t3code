@@ -17,7 +17,6 @@ const VALID_PREFILL_FIELDS = [
   "skill",
   "commit",
   "target",
-  "framework",
   "notes",
 ] as const;
 
@@ -70,18 +69,23 @@ export function parseWhitefieldPortalParams(search: string): {
     const sceneId = rawScene as WhitefieldSceneId;
     const values = getDefaultSceneValues(sceneId);
     for (const field of VALID_PREFILL_FIELDS) {
+      if (!Object.hasOwn(values, field)) continue;
       const value = params.get(field);
       if (value !== null && value.trim().length > 0) {
         values[field] = value.trim();
       }
     }
-    // Accept common aliases from external platforms (docUrl -> doc, targetPath -> target).
+    // Accept common aliases from external platforms (docUrl -> doc/requirementDoc, targetPath -> target).
     const docUrl = params.get("docUrl")?.trim();
-    if (docUrl && !values.doc) {
-      values.doc = docUrl;
+    if (docUrl) {
+      if (Object.hasOwn(values, "doc") && !values.doc) {
+        values.doc = docUrl;
+      } else if (Object.hasOwn(values, "requirementDoc") && !values.requirementDoc) {
+        values.requirementDoc = docUrl;
+      }
     }
     const targetPath = params.get("targetPath")?.trim();
-    if (targetPath && !values.target) {
+    if (targetPath && Object.hasOwn(values, "target") && !values.target) {
       values.target = targetPath;
     }
     launch = { sceneId, values };

@@ -8,7 +8,6 @@ export interface WhitefieldGitCommitItem {
 
 export interface WhitefieldProjectContext {
   readonly commits: ReadonlyArray<WhitefieldGitCommitItem>;
-  readonly docs: ReadonlyArray<string>;
 }
 
 const PROJECT_CONTEXT_ENDPOINT = "/api/whitefield/project-context";
@@ -26,11 +25,10 @@ export async function fetchWhitefieldProjectContext(
     credentials: "include",
   });
   if (!response.ok) {
-    return { commits: [], docs: [] };
+    return { commits: [] };
   }
   const data = (await response.json()) as Partial<WhitefieldProjectContext>;
   return {
     commits: Array.isArray(data.commits) ? data.commits : [],
-    docs: Array.isArray(data.docs) ? data.docs : [],
   };
 }

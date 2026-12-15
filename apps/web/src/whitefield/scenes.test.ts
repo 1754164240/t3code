@@ -72,7 +72,7 @@ describe("whitefield scenes", () => {
     const unitTestPrompt = renderScenePrompt("unit-test", {
       commit: "41a32b8c",
       requirementDoc: "docs/ai-client-req.md",
-      framework: "JUnit 5",
+      notes: "补齐异常与并发分支",
     });
     expect(unitTestPrompt).toContain("$wf-unit-test-gen");
     expect(unitTestPrompt).toContain("$wf-test-result-verify");
@@ -104,12 +104,11 @@ describe("whitefield scenes", () => {
 
     const unitTestScene = WHITEFIELD_SCENES.find((scene) => scene.id === "unit-test");
     expect(unitTestScene?.defaultEnvMode).toBe("worktree");
-    expect(
-      codeScene?.form.find((field) => field.id === "requirementDoc")?.allowProjectDocs,
-    ).toBeFalsy();
-    expect(
-      unitTestScene?.form.find((field) => field.id === "requirementDoc")?.allowProjectDocs,
-    ).toBeFalsy();
+    expect(unitTestScene?.form.map((field) => field.id)).toEqual([
+      "commit",
+      "requirementDoc",
+      "notes",
+    ]);
     expect(renderScenePrompt("chat", {})).toBe("");
   });
 });

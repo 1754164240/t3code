@@ -33,15 +33,12 @@ afterEach(() => {
 });
 
 describe("WhitefieldProjectContextService", () => {
-  it("lists recent git commits and project markdown documents while ignoring non-doc sources", () => {
+  it("lists recent git commits for a valid repository path", () => {
     const repoDir = createTempRepo();
     const ctx = getWhitefieldProjectContextSync(repoDir, 10);
     expect(ctx).not.toBeNull();
     expect(ctx?.commits).toHaveLength(1);
     expect(ctx?.commits[0]?.subject).toBe("feat: init order requirement");
-    expect(ctx?.docs).toContain("docs/order-req.md");
-    expect(ctx?.docs).toContain("README.md");
-    expect(ctx?.docs).not.toContain("src/index.ts");
   });
 
   it("returns null for relative or missing paths", () => {

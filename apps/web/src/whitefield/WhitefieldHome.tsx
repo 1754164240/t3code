@@ -145,9 +145,14 @@ export function WhitefieldHome() {
 
   const activeProjectId = effectiveProject?.id ?? null;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads Git commits & project doc paths when scene form opens or selected project changes
+  const activeScene = selectedSceneId ? getWhitefieldScene(selectedSceneId) : null;
+  const activeSceneNeedsCommits = Boolean(
+    activeScene?.form.some((field) => field.kind === "commit"),
+  );
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads Git commits when a commit-aware scene form opens or selected project changes
   useEffect(() => {
-    if (!selectedSceneId || !activeProjectId) return;
+    if (!activeSceneNeedsCommits || !activeProjectId) return;
     let active = true;
     void fetchWhitefieldProjectContext(activeProjectId).then((data) => {
       if (!active) return;
@@ -156,18 +161,14 @@ export function WhitefieldHome() {
     return () => {
       active = false;
     };
-  }, [activeProjectId, selectedSceneId]);
+  }, [activeProjectId, activeSceneNeedsCommits]);
 
   if (activeProjects.length === 0 || !effectiveProject) {
     return bootstrapped ? <NoProjectsHero /> : null;
   }
 
   const activeProjectContext: WhitefieldProjectContext =
-    projectContext?.projectId === effectiveProject.id
-      ? projectContext.data
-      : { commits: [], docs: [] };
-
-  const activeScene = selectedSceneId ? getWhitefieldScene(selectedSceneId) : null;
+    projectContext?.projectId === effectiveProject.id ? projectContext.data : { commits: [] };
   const threadSceneMap = readThreadSceneMap();
   const activeEnvironmentId = primaryEnvironment?.environmentId ?? effectiveProject.environmentId;
   const environmentThreads = threads.filter(
@@ -465,72 +466,40 @@ export function WhitefieldHome() {
                       />
                     </div>
                   ) : field.kind === "doc" ? (
-                    <div className="flex flex-col gap-2">
-                      {field.allowProjectDocs && activeProjectContext.docs.length > 0 ? (
-                        <select
-                          aria-label={`${field.label}仓内文档选择`}
-                          value={
-                            activeProjectContext.docs.includes(formValues[field.id] ?? "")
-                              ? (formValues[field.id] ?? "")
-                              : ""
-                          }
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent">
+                        <FileUpIcon className="size-3.5" aria-hidden />
+                        <span>选择本地文档</span>
+                        <input
+                          type="file"
+                          className="sr-only"
+                          accept=".md,.markdown,.txt,.json,.yaml,.yml,.csv"
                           onChange={(event) => {
-                            if (event.target.value) {
-                              setFormValues((prev) => {
-                                const next = { ...prev, [field.id]: event.target.value };
-                                delete next[getSceneDocContentKey(field.id)];
-                                return next;
-                              });
-                              if (formError) setFormError(null);
-                            }
+                            const file = event.target.files?.[0] ?? null;
+                            void handleLocalDocUpload(field.id, file);
+                            event.target.value = "";
                           }}
-                          className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                        >
-                          <option value="">
-                            从当前项目文档中选择（共 {activeProjectContext.docs.length} 个）…
-                          </option>
-                          {activeProjectContext.docs.map((docPath) => (
-                            <option key={docPath} value={docPath}>
-                              {docPath}
-                            </option>
-                          ))}
-                        </select>
-                      ) : null}
-                      <div className="flex flex-wrap items-center gap-2">
-                        <label className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent">
-                          <FileUpIcon className="size-3.5" aria-hidden />
-                          <span>选择本地文档</span>
-                          <input
-                            type="file"
-                            className="sr-only"
-                            accept=".md,.markdown,.txt,.json,.yaml,.yml,.csv"
-                            onChange={(event) => {
-                              const file = event.target.files?.[0] ?? null;
-                              void handleLocalDocUpload(field.id, file);
-                              event.target.value = "";
-                            }}
-                          />
-                        </label>
-                        <div className="min-w-0 flex-1">
-                          <Input
-                            id={`wf-field-${field.id}`}
-                            placeholder={field.placeholder}
-                            value={formValues[field.id] ?? ""}
-                            onChange={(event) => handleFieldChange(field.id, event.target.value)}
-                          />
-                        </div>
-                        {formValues[getSceneDocContentKey(field.id)] ? (
-                          <Button
-                            type="button"
-                            size="xs"
-                            variant="ghost"
-                            onClick={() => handleClearLocalDoc(field.id)}
-                          >
-                            <XIcon className="size-3.5" aria-hidden />
-                            已附带正文
-                          </Button>
-                        ) : null}
+                        />
+                      </label>
+                      <div className="min-w-0 flex-1">
+                        <Input
+                          id={`wf-field-${field.id}`}
+                          placeholder={field.placeholder}
+                          value={formValues[field.id] ?? ""}
+                          onChange={(event) => handleFieldChange(field.id, event.target.value)}
+                        />
                       </div>
+                      {formValues[getSceneDocContentKey(field.id)] ? (
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="ghost"
+                          onClick={() => handleClearLocalDoc(field.id)}
+                        >
+                          <XIcon className="size-3.5" aria-hidden />
+                          已附带正文
+                        </Button>
+                      ) : null}
                     </div>
                   ) : field.kind === "textarea" ? (
                     <Textarea

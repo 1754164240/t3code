@@ -603,7 +603,7 @@ const projectContextRoute = HttpRouter.add(
     const limitParam = Number.parseInt(url?.searchParams.get("limit") ?? "20", 10);
     if (!projectIdParam) {
       return HttpServerResponse.jsonUnsafe(
-        { commits: [], docs: [] },
+        { commits: [] },
         { status: 200, headers: NO_STORE_HEADERS },
       );
     }
@@ -612,7 +612,7 @@ const projectContextRoute = HttpRouter.add(
       .pipe(Effect.orElseSucceed(() => Option.none()));
     if (Option.isNone(project)) {
       return HttpServerResponse.jsonUnsafe(
-        { commits: [], docs: [] },
+        { commits: [] },
         { status: 200, headers: NO_STORE_HEADERS },
       );
     }
@@ -622,7 +622,7 @@ const projectContextRoute = HttpRouter.add(
     );
     if (!context) {
       return HttpServerResponse.jsonUnsafe(
-        { commits: [], docs: [] },
+        { commits: [] },
         { status: 200, headers: NO_STORE_HEADERS },
       );
     }
